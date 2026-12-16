@@ -1,0 +1,7 @@
+oznitelik,duzen,macro_f1,dogruluk
+tam,2.4 GHz → 5 GHz,1.0,1.0
+tam,5 GHz → 2.4 GHz,0.9734424250553283,0.9726996966632963
+tam,çapraz doğrulama (adım blokları),0.9994951212780533,0.9994655264564404
+verim hariç,2.4 GHz → 5 GHz,0.6061588330632092,0.746031746031746
+verim hariç,5 GHz → 2.4 GHz,0.8853477106962426,0.865520728008089
+verim hariç,çapraz doğrulama (adım blokları),0.9843845667299177,0.9834313201496526
