@@ -20,4 +20,4 @@ while [[ $# -ge 2 ]]; do
     ./ns3 run --no-build "ai_routing --routing=ai --aiPredictor=linear3 --controlPlane=inband \
         --scenario=$sc --seed=$seed --csv=/dev/null --replayLog=$OUT/${sc}_${seed}_ai.json" > /dev/null
 done
-"$HOME/Documents/_projects/venv/bin/python" "$REPO_DIR/site/build_data.py"
+"$REPO_DIR/.venv/bin/python" "$REPO_DIR/site/build_data.py"

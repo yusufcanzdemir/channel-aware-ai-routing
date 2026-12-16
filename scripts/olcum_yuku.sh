@@ -14,7 +14,7 @@
 # Kullanım: ./scripts/olcum_yuku.sh            (var olan simülasyonlar atlanır)
 set -e
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-PY="${VENV:-$HOME/Documents/_projects/venv}/bin/python"
+PY="${VENV:-$REPO_DIR/.venv}/bin/python"
 
 # etiket | simülasyon parametreleri (pipeline biçiminde: +anahtar=değer)
 CONFIGS=(

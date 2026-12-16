@@ -23,7 +23,7 @@ set -e
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 NS3_DIR="${NS3_DIR:-$HOME/Documents/_projects/ns-allinone-3.44/ns-3.44}"
-VENV="${VENV:-$HOME/Documents/_projects/venv}"
+VENV="${VENV:-$REPO_DIR/.venv}"
 source "$REPO_DIR/scripts/deney_ayarlari.sh"
 PY="$VENV/bin/python"
 RAW="$REPO_DIR/data/eval/raw"

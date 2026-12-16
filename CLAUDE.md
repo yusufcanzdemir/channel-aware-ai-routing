@@ -17,7 +17,7 @@ modelin gerçek cihazda çalışabilirliğini değerlendirmek.
 - Yeni dosya eklenince: NS3_DIR içinde `./ns3 configure --enable-examples --enable-tests`
 - Derleme: NS3_DIR içinde `./ns3 build`
 - Çalıştırma: NS3_DIR içinde `./ns3 run "ai_routing --routing=aodv --seed=1"`
-- Python sanal ortamı: ~/Documents/_projects/venv (henüz oluşturulmadı; `source ~/Documents/_projects/venv/bin/activate`)
+- Python sanal ortamı: proje içinde `.venv` (git dışı; `source .venv/bin/activate` ya da doğrudan `.venv/bin/python`)
 
 ## Mimari kararlar
 - Topoloji: sabit düğümlü Wi-Fi ad hoc mesh, 15–20 düğüm (hareketlilik yok)

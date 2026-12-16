@@ -272,7 +272,7 @@ o kanal hafızasız olduğu için geçmiş, şimdiki değerden fazlasını söyl
          └─ simülasyon → data/degrade.csv'ye 1 satır + data/link_degrade.csv'ye link ölçümleri
    └─ analysis/summarize.py → ekrana tablo + results/degrade_ozet.csv
 
-source ~/Documents/_projects/venv/bin/activate
+source .venv/bin/activate   # proje klasöründe
 python ml/train_link_model.py         → results/model_karsilastirma_h3.csv + grafikler
 python analysis/plot_demo.py          → results/figures/senaryo_karsilastirma.png, topoloji.gif
 ```

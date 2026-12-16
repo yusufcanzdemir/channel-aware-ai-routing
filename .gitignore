@@ -12,3 +12,7 @@ notlar/
 
 # Lokal sunum sitesi (site/index.html); depoya girmez
 site/
+
+# Python sanal ortamı (proje içinde; yeniden kurulabilir)
+.venv/
+
