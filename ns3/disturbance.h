@@ -14,6 +14,11 @@
 //                  10-25 s boyunca kapanır (arıza, pil bitmesi gibi).
 //   congestion   : 3 ek arka plan UDP akışı (96 kbps) rastgele dönemlerde devreye girer;
 //                  bu akışlar da yönlendirilir ve kuyruklarda yük oluşturur.
+//   mixed        : Arıza teşhisi için. Arka planda hafif sönümleme hep açık; üstüne
+//                  yukarıdaki dört olay ve "engel" (bir düğümün bütün linklerinde kademeli
+//                  sinyal zayıflaması, kanal modelinin zamanlanmış olayıyla) sırayla, aralarında
+//                  normal dönemler bırakılarak gelir. Aynı anda tek olay olur; her olayın türü,
+//                  zamanı ve etkilediği düğümler etiket dosyasına (--eventsCsv) yazılır.
 //
 // Bütün rastgele seçimler sabit numaralı ayrı akışlardan (stream 1100+) yapılır: aynı seed'de
 // her yöntem birebir aynı bozulmayı yaşar.
@@ -24,6 +29,8 @@
 #include "ns3/internet-module.h"
 #include "ns3/network-module.h"
 #include "ns3/wifi-module.h"
+
+#include "slow-fading-loss-model.h"
 
 #include <string>
 #include <utility>
@@ -63,7 +70,35 @@ class Disturbance
     // Simülasyon başında ne olacağını ekrana yazar (hangi düğüm ne zaman, vb.)
     void PrintPlan() const;
 
+    // mixed: engel olayları için kanal modeli (Schedule'dan önce verilmeli)
+    void SetFadingModel(Ptr<SlowFadingLossModel> model);
+
+    // Gerçekleşen olayların listesi = arıza teşhisi için doğru cevap (etiket).
+    // Sütunlar: routing,seed,type,start,end,nodes (nodes: etkilenen düğümler, ';' ile)
+    void WriteEventsCsv(const std::string& path, const std::string& routing, uint32_t seed) const;
+
   private:
+    // Etiket dosyasına yazılan bir olay
+    struct Event
+    {
+        std::string type;           // obstacle | interference | jamming | nodefail | congestion
+        double start;               // s
+        double end;                 // s
+        std::vector<uint32_t> nodes; // etkilenen ana düğümler
+    };
+
+    // Bir noktaya verilen mesafeden yakın ana düğümler (girişim/jammer'ın etki alanı)
+    std::vector<uint32_t> NodesNear(Vector p, double range) const;
+    // Arıza/engel için aday düğümler: hiçbir akışın kaynağı ya da hedefi olmayanlar
+    std::vector<uint32_t> NonEndpoints() const;
+    // Tek tek olayları kuran yardımcılar (hem eski senaryolar hem mixed kullanır)
+    void AddInterference(uint32_t k, double t, double end);
+    void AddJamming(uint32_t k, double t, double end);
+    void AddNodeFail(uint32_t node, double t, double end);
+    void AddCrossFlow(Ipv4InterfaceContainer& interfaces, uint32_t src, uint32_t dst, double t,
+                      double end);
+    void ScheduleMixed(Ipv4InterfaceContainer interfaces);
+
     // Ek vericinin bir yayın çerçevesi gönderip bir sonrakini zamanlaması
     void Emit(uint32_t k, double onStart, double onEnd, double rateStart, double rateEnd,
               uint32_t size);
@@ -83,6 +118,10 @@ class Disturbance
     NetDeviceContainer m_extraDevs;
     Ptr<UniformRandomVariable> m_rng;
     std::vector<std::string> m_plan; // insan okunur olay listesi
+    std::vector<Event> m_events;     // etiket dosyası için olay listesi
+    std::vector<Vector> m_extraPos;  // ek vericilerin konumları
+    std::vector<bool> m_hasSink;     // tıkanıklık akışı alıcısı kurulmuş düğümler
+    Ptr<SlowFadingLossModel> m_fading; // mixed: engel olayları
 };
 
 } // namespace ns3

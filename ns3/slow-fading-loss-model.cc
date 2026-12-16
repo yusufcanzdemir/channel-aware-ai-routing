@@ -1,5 +1,6 @@
 #include "slow-fading-loss-model.h"
 
+#include "ns3/abort.h"
 #include "ns3/double.h"
 #include "ns3/integer.h"
 #include "ns3/mobility-model.h"
@@ -98,6 +99,11 @@ SlowFadingLossModel::GetLink(uint32_t nodeA, uint32_t nodeB) const
         s.evStart = -1;
         s.evDepth = 0.0;
         s.traj.push_back(s.value + EventLoss(s)); // 0. adım (olay yok)
+        auto pend = m_pending.find(key);
+        if (pend != m_pending.end())
+        {
+            s.sched = pend->second; // link oluşmadan önce zamanlanmış olaylar
+        }
         it = m_links.emplace(key, s).first;
     }
     return it->second;
@@ -116,13 +122,15 @@ SlowFadingLossModel::ExtendTo(LinkState& s, int64_t k) const
     {
         s.value = a * s.value + b * s.rng->GetValue();
         s.step++;
+        // Biten olayı kapat. (Eskiden sadece EventRate > 0 iken bakılıyordu; EventRate = 0
+        // iken olay hiç başlamadığı için bu taşıma eski senaryoların sonucunu değiştirmez.)
+        if (s.evStart >= 0 && s.step - s.evStart >= 2 * rampSteps + holdSteps)
+        {
+            s.evStart = -1;
+        }
         if (m_eventRate > 0.0)
         {
-            // Biten olayı kapat, olay yoksa yeni olay başlayabilir
-            if (s.evStart >= 0 && s.step - s.evStart >= 2 * rampSteps + holdSteps)
-            {
-                s.evStart = -1;
-            }
+            // Olay yoksa yeni olay başlayabilir.
             // Üreteç her adımda çekilir (olay olsa da olmasa da), böylece sayı dizisi
             // sadece zamana bağlı kalır
             double u = s.evRng->GetValue();
@@ -131,6 +139,15 @@ SlowFadingLossModel::ExtendTo(LinkState& s, int64_t k) const
             {
                 s.evStart = s.step;
                 s.evDepth = m_eventDepth * d;
+            }
+        }
+        // Zamanlanmış olay (engel) bu adımda başlıyorsa: devam eden olayın yerine geçer
+        for (const auto& [startStep, depth] : s.sched)
+        {
+            if (startStep == s.step)
+            {
+                s.evStart = s.step;
+                s.evDepth = depth;
             }
         }
         s.traj.push_back(s.value + EventLoss(s));
@@ -209,6 +226,30 @@ SlowFadingLossModel::DoAssignStreams(int64_t stream)
 {
     m_fast->SetStream(stream);
     return 1;
+}
+
+void
+SlowFadingLossModel::AddScheduledEvent(uint32_t nodeA, uint32_t nodeB, Time start, double depth)
+{
+    auto key = std::make_pair(std::min(nodeA, nodeB), std::max(nodeA, nodeB));
+    int64_t step = start.GetNanoSeconds() / m_step.GetNanoSeconds();
+    auto it = m_links.find(key);
+    if (it != m_links.end())
+    {
+        // Link zaten oluşmuş: yörünge bu adımı geçmediyse olay hâlâ eklenebilir
+        NS_ABORT_MSG_IF(it->second.step >= step, "Zamanlanan olay gecmiste kaliyor");
+        it->second.sched.emplace_back(step, depth);
+    }
+    else
+    {
+        m_pending[key].emplace_back(step, depth);
+    }
+}
+
+Time
+SlowFadingLossModel::GetEventDuration() const
+{
+    return m_eventRamp + m_eventRamp + m_eventHold;
 }
 
 } // namespace ns3

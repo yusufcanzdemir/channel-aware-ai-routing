@@ -55,6 +55,14 @@ class SlowFadingLossModel : public PropagationLossModel
     // Yavaş bileşenin zaman adımı
     Time GetStep() const;
 
+    // Belirli bir linkte belirli bir anda başlayacak bozulma olayı (engel) zamanlar.
+    // Olay rastgele olaylarla aynı şekli izler: Ramp süresinde 0'dan depth dB'e iner, Hold
+    // kadar kalır, Ramp süresinde geri çıkar. "mixed" senaryosunda engel olayları için
+    // kullanılır. Simülasyon başlamadan (Simulator::Run'dan önce) çağrılmalı.
+    void AddScheduledEvent(uint32_t nodeA, uint32_t nodeB, Time start, double depth);
+    // Zamanlanmış bir olayın toplam süresi (2 * Ramp + Hold)
+    Time GetEventDuration() const;
+
   private:
     double DoCalcRxPower(double txPowerDbm,
                          Ptr<MobilityModel> a,
@@ -71,6 +79,8 @@ class SlowFadingLossModel : public PropagationLossModel
         int64_t evStart;               // aktif olayın başladığı adım (-1: olay yok)
         double evDepth;                // aktif olayın derinliği (dB)
         std::vector<double> traj;      // traj[k]: k. adımdaki toplam yavaş kayıp (dB)
+        // Zamanlanmış olaylar: (başlangıç adımı, derinlik dB)
+        std::vector<std::pair<int64_t, double>> sched;
     };
 
     // Linkin durumunu döndürür (ilk kez görülüyorsa oluşturur)
@@ -95,6 +105,8 @@ class SlowFadingLossModel : public PropagationLossModel
     Ptr<NormalRandomVariable> m_fast; // hızlı bileşen için
     // const fonksiyonlardan güncellenebilmesi için mutable
     mutable std::map<std::pair<uint32_t, uint32_t>, LinkState> m_links;
+    // Henüz oluşturulmamış linkler için bekleyen zamanlanmış olaylar
+    std::map<std::pair<uint32_t, uint32_t>, std::vector<std::pair<int64_t, double>>> m_pending;
 };
 
 } // namespace ns3

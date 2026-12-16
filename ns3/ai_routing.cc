@@ -21,6 +21,7 @@
 
 #include "ai-controller.h"
 #include "airtime-meter.h"
+#include "channel-meter.h"
 #include "disturbance.h"
 #include "inband-control.h"
 #include "replay-logger.h"
@@ -74,7 +75,8 @@ main(int argc, char* argv[])
     // degrade: fading + linklerde rastgele anlarda kademeli bozulma olayları
     // interference | jamming | nodefail | congestion: NS-3'ün kendi mekanizmalarıyla
     //          gerçek olaylar; kanal modeline dokunmaz (disturbance.h)
-    // ileride: interference, pathloss, nodefail, congestion, jamming
+    // mixed  : arıza teşhisi verisi: hafif sönümleme + sırayla farklı türde olaylar
+    //          (engel, girişim, jamming, düğüm arızası, tıkanıklık), etiketleri --eventsCsv
     std::string scenario = "none";
     uint32_t seed = 1;
     uint32_t nNodes = 16;     // toplam düğüm sayısı
@@ -105,6 +107,9 @@ main(int argc, char* argv[])
     // Link ölçümü: dosya yolu verilirse yoklama paketleri açılır ve link CSV'si yazılır
     std::string linkCsv = "";
     std::string replayLog = "";   // sunum sitesi için saniye saniye kayıt (JSON)
+    // Arıza teşhisi: olay etiketleri ve düğüm başına kanal meşguliyeti (boş = kapalı)
+    std::string eventsCsv = "";
+    std::string nodeCsv = "";
     double probeInterval = 0.1; // yoklama aralığı (s): saniyede 10 yoklama
     double window = 1.0;        // ölçüm penceresi (s)
     // AI kontrolcü ayarları (--routing=ai)
@@ -156,6 +161,8 @@ main(int argc, char* argv[])
     cmd.AddValue("eventDepth", "degrade: olay derinligi ust siniri (dB)", eventDepth);
     cmd.AddValue("replayLog", "Site icin simulasyon kaydi (JSON dosyasi)", replayLog);
     cmd.AddValue("linkCsv", "Link olcum CSV dosyasi (bos = olcum kapali)", linkCsv);
+    cmd.AddValue("eventsCsv", "Bozulma olaylarinin etiket CSV dosyasi", eventsCsv);
+    cmd.AddValue("nodeCsv", "Dugum basina kanal mesguliyeti CSV dosyasi", nodeCsv);
     cmd.AddValue("probeInterval", "Yoklama paketi araligi (s)", probeInterval);
     cmd.AddValue("window", "Link olcum penceresi (s)", window);
     cmd.AddValue("aiPredictor",
@@ -470,8 +477,9 @@ main(int argc, char* argv[])
     // değiştirerek kurulacak.
     wifiChannel.AddPropagationLoss("ns3::LogDistancePropagationLossModel",
                                    "Exponent", DoubleValue(3.0));
-    if (scenario == "fading" || scenario == "degrade")
+    if (scenario == "fading" || scenario == "degrade" || scenario == "mixed")
     {
+        // mixed: sönümleme arka planda hep açık (rastgele olay yok; engeller zamanlanır).
         // İkinci kayıp modeli zincire eklenir: önce mesafe kaybı, sonra sönümleme.
         // Komşu linklerin algılama eşiğine payı sadece 3.3 dB olduğu için birkaç dB'lik
         // dalgalanma linkleri zaman zaman zayıflatır/koparır; çapraz (56.6 m) linkler
@@ -640,6 +648,10 @@ main(int argc, char* argv[])
 
     if (disturbance)
     {
+        if (scenario == "mixed")
+        {
+            disturbance->SetFadingModel(fadingModel); // engel olayları kanal modeliyle
+        }
         disturbance->Schedule(interfaces, flows);
         disturbance->PrintPlan();
     }
@@ -657,6 +669,12 @@ main(int argc, char* argv[])
                                                     Seconds(window),
                                                     32 /* yoklama boyutu, bayt */);
         linkMonitor->Start(Seconds(1.0), Seconds(simTime));
+    }
+    // Düğüm başına kanal meşguliyeti (sadece izler); pencereler link ölçümüyle hizalı.
+    std::unique_ptr<ChannelMeter> channelMeter;
+    if (!nodeCsv.empty())
+    {
+        channelMeter = std::make_unique<ChannelMeter>(devices, 1.0, simTime, window);
     }
     if (routing == "ai")
     {
@@ -878,6 +896,16 @@ main(int argc, char* argv[])
     {
         linkMonitor->WriteCsv(linkCsv, method, scenario, seed);
         std::cout << "Link olcumleri: " << linkCsv << std::endl;
+    }
+    if (channelMeter)
+    {
+        channelMeter->WriteCsv(nodeCsv, method, scenario, seed);
+        std::cout << "Dugum olcumleri: " << nodeCsv << std::endl;
+    }
+    if (!eventsCsv.empty() && disturbance)
+    {
+        disturbance->WriteEventsCsv(eventsCsv, method, seed);
+        std::cout << "Olay etiketleri: " << eventsCsv << std::endl;
     }
 
     Simulator::Destroy();
