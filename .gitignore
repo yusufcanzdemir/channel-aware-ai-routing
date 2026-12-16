@@ -16,3 +16,7 @@ site/
 # Python sanal ortamı (proje içinde; yeniden kurulabilir)
 .venv/
 
+# Teşhis deney varyantlarının model dosyaları (büyük; ml/train_teshis.py yeniden üretir).
+# Seçilen model (teshis_gb.pkl + teshis_secilen.json) depoya girer.
+ml/models/teshis_*_izgara.pkl
+ml/models/teshis_*_karisik.pkl
