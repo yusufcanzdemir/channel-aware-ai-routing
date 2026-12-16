@@ -591,6 +591,12 @@ AiController::ComputeRoutes()
         }
     }
 
+    // 3b) Teşhise göre tepki (açıksa)
+    if (!m_reactions.empty() && m_diagSource)
+    {
+        ApplyReactions(cost);
+    }
+
     // 4) Her kaynak için Dijkstra; ilk sekmeyi (first hop) da takip et
     std::vector<int> newNextHop(m_n * m_n, -1);
     for (uint32_t src = 0; src < m_n; ++src)
@@ -726,6 +732,138 @@ uint32_t
 AiController::GetN() const
 {
     return m_n;
+}
+
+void
+AiController::SetReactions(const std::string& list)
+{
+    m_reactions.clear();
+    if (list == "none" || list.empty())
+    {
+        return;
+    }
+    if (list == "all")
+    {
+        m_reactions = {"nodefail", "obstacle", "interference", "congestion", "probe"};
+        return;
+    }
+    std::stringstream ss(list);
+    std::string item;
+    while (std::getline(ss, item, ','))
+    {
+        NS_ABORT_MSG_IF(item != "nodefail" && item != "obstacle" && item != "interference" &&
+                            item != "congestion" && item != "probe",
+                        "Bilinmeyen tepki: " << item);
+        m_reactions.insert(item);
+    }
+}
+
+void
+AiController::SetDiagnosisSource(std::function<Diagnosis(double)> source)
+{
+    m_diagSource = source;
+}
+
+void
+AiController::SetChannelMeter(ChannelMeter* meter)
+{
+    m_channelMeter = meter;
+}
+
+void
+AiController::SetLinkMonitor(LinkMonitor* monitor)
+{
+    m_linkMonitor = monitor;
+    m_baseProbeInterval = monitor->GetProbeInterval();
+}
+
+std::string
+AiController::GetReactionSummary() const
+{
+    std::ostringstream os;
+    for (const auto& [name, count] : m_reactCount)
+    {
+        os << name << " " << count << "  ";
+    }
+    return os.str();
+}
+
+void
+AiController::ApplyReactions(std::vector<double>& cost)
+{
+    const double inf = std::numeric_limits<double>::infinity();
+    Diagnosis d = m_diagSource(m_now);
+    auto has = [&](const std::string& r) { return m_reactions.count(r) > 0; };
+    std::vector<bool> inSet(m_n, false);
+    for (uint32_t i : d.nodes)
+    {
+        if (i < m_n)
+        {
+            inSet[i] = true;
+        }
+    }
+    // Her linke (u, v) çarpan uygulayan yardımcı
+    auto scale = [&](auto factor) {
+        for (uint32_t u = 0; u < m_n; ++u)
+        {
+            for (uint32_t v = 0; v < m_n; ++v)
+            {
+                double& c = cost[u * m_n + v];
+                if (c < inf)
+                {
+                    c *= factor(u, v);
+                }
+            }
+        }
+    };
+
+    if (d.type == "nodefail" && has("nodefail"))
+    {
+        // Arızalı düğüm hiçbir paketi iletemez: linkleri hemen devreden çıkar
+        scale([&](uint32_t u, uint32_t v) { return (inSet[u] || inSet[v]) ? inf : 1.0; });
+        m_reactCount["nodefail"]++;
+    }
+    else if (d.type == "obstacle" && has("obstacle") && !d.nodes.empty())
+    {
+        // Engellenen düğümün bütün linkleri kötüleşmeye devam edecek: önceden kaçın.
+        // Tamamen yasaklanmaz (düğüm bir akışın ucuysa başka yol yoktur)
+        uint32_t b = d.nodes[0];
+        scale([&](uint32_t u, uint32_t v) { return (u == b || v == b) ? kObstaclePenalty : 1.0; });
+        m_reactCount["obstacle"]++;
+    }
+    else if ((d.type == "interference" || d.type == "jamming") && has("interference"))
+    {
+        // Kanalı dolu bölgeye dokunan linkler pahalı: mümkünse bölgenin dışından dolaş
+        scale([&](uint32_t u, uint32_t v) {
+            return (inSet[u] || inSet[v]) ? kInterfPenalty : 1.0;
+        });
+        m_reactCount["interference"]++;
+    }
+    else if (d.type == "congestion" && has("congestion") && m_channelMeter)
+    {
+        // Yükü taşıyan düğümlerden kaçarak akışları dağıt. Yük: düğümün son penceredeki
+        // kendi gönderim süresi (kanal ölçümü; gerçek kartlarda da var)
+        ChannelMeter::Snapshot snap = m_channelMeter->GetSnapshot(m_now);
+        scale([&](uint32_t u, uint32_t v) {
+            return 1.0 + kLoadWeight * (snap.tx[u] + snap.tx[v]);
+        });
+        m_reactCount["congestion"]++;
+    }
+
+    // Yoklama: girişim/jamming sürerken ölçüm yükünü azalt, bitince eski haline getir
+    if (has("probe") && m_linkMonitor)
+    {
+        bool busy = d.type == "interference" || d.type == "jamming";
+        Time want = busy ? m_baseProbeInterval * kProbeSlowdown : m_baseProbeInterval;
+        if (want != m_linkMonitor->GetProbeInterval())
+        {
+            m_linkMonitor->SetProbeInterval(want);
+        }
+        if (busy)
+        {
+            m_reactCount["probe"]++;
+        }
+    }
 }
 
 } // namespace ns3

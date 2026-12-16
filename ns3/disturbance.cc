@@ -444,6 +444,21 @@ Disturbance::ScheduleMixed(Ipv4InterfaceContainer interfaces)
     }
 }
 
+Diagnosis
+Disturbance::TruthAt(double t) const
+{
+    Diagnosis d;
+    for (const auto& e : m_events)
+    {
+        if (t > e.start && t <= e.end)
+        {
+            d.type = e.type;
+            d.nodes = e.nodes;
+        }
+    }
+    return d;
+}
+
 void
 Disturbance::WriteEventsCsv(const std::string& path,
                             const std::string& routing,

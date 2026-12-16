@@ -30,6 +30,7 @@
 #include "ns3/network-module.h"
 #include "ns3/wifi-module.h"
 
+#include "diagnosis.h"
 #include "slow-fading-loss-model.h"
 
 #include <string>
@@ -69,6 +70,10 @@ class Disturbance
 
     // Simülasyon başında ne olacağını ekrana yazar (hangi düğüm ne zaman, vb.)
     void PrintPlan() const;
+
+    // Kâhin teşhis: t anında süren olay (yoksa "normal") ve etkilediği düğümler.
+    // Teşhise göre tepkinin üst sınırını ölçmek için (gerçek sistem bunu bilemez).
+    Diagnosis TruthAt(double t) const;
 
     // mixed: engel olayları için kanal modeli (Schedule'dan önce verilmeli)
     void SetFadingModel(Ptr<SlowFadingLossModel> model);

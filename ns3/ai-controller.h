@@ -31,10 +31,21 @@
 //   interval: rotaların kaç pencerede (saniyede) bir yeniden hesaplanacağı. Ölçümler her
 //             pencerede geçmişe eklenmeye devam eder.
 // Kontrol mesajlarının kendisi simüle edilmez (kayıpsız, ağa yük getirmez).
+//
+// Teşhise göre tepki (SetReactions + SetDiagnosisSource): her rota hesabında ağın o anki
+// teşhisi okunur ve sorunun türüne göre maliyetler değiştirilir (ayrıntı: ApplyReactions).
+//   nodefail     : arızalı düğümün linkleri kullanılmaz (tahminin düşmesi beklenmez)
+//   obstacle     : engellenen düğümün linkleri 20 kat pahalı (önceden kaçınma)
+//   interference : girişim/jamming bölgesine dokunan linkler 3 kat pahalı
+//   congestion   : maliyet × (1 + 5 · (yük_u + yük_v)); yük = düğümün kendi gönderim süresi
+//                  (kanal ölçümü). Yükü taşıyan düğümlerden kaçarak akışları dağıtır
+//   probe        : girişim/jamming sürerken yoklama sıklığı yarıya iner (kanal zaten dolu)
 
 #ifndef AI_CONTROLLER_H
 #define AI_CONTROLLER_H
 
+#include "channel-meter.h"
+#include "diagnosis.h"
 #include "link-monitor.h"
 #include "slow-fading-loss-model.h"
 
@@ -45,6 +56,8 @@
 
 #include <deque>
 #include <fstream>
+#include <functional>
+#include <set>
 #include <map>
 #include <string>
 #include <vector>
@@ -104,6 +117,18 @@ class AiController
     // Simülasyon boyunca kaç kez bir (kaynak, hedef) için sonraki sekme değişti
     uint64_t GetRouteChanges() const;
 
+    // Teşhise göre tepki: "none", "all" ya da virgüllü liste
+    // (nodefail,obstacle,interference,congestion,probe)
+    void SetReactions(const std::string& list);
+    // Teşhis kaynağı: zaman (s) -> o anki teşhis (kâhin: Disturbance::TruthAt)
+    void SetDiagnosisSource(std::function<Diagnosis(double)> source);
+    // Tıkanıklık tepkisi için düğüm yükü (canlı kanal ölçümü)
+    void SetChannelMeter(ChannelMeter* meter);
+    // Yoklama tepkisi için (yoklama aralığını değiştirir)
+    void SetLinkMonitor(LinkMonitor* monitor);
+    // Hangi tepki kaç rota hesabında uygulandı (ekrana yazmak için)
+    std::string GetReactionSummary() const;
+
   private:
     static const uint32_t kHistory = 10; // modelin baktığı geçmiş pencere sayısı
     static constexpr double kDetectDbm = -82.0;    // NS-3 algılama eşiği (dBm)
@@ -125,6 +150,20 @@ class AiController
     std::vector<int> ComputeRoutes();
     // Rota tablosunu düğümlere yazar (gecikmeli olarak da çağrılabilir)
     void InstallRoutes(std::vector<int> newNextHop);
+    // Teşhise göre maliyetleri değiştirir (cost[u * n + v], inf = kullanılmaz)
+    void ApplyReactions(std::vector<double>& cost);
+
+    // Teşhise göre tepki
+    std::set<std::string> m_reactions;
+    std::function<Diagnosis(double)> m_diagSource;
+    ChannelMeter* m_channelMeter = nullptr;
+    LinkMonitor* m_linkMonitor = nullptr;
+    Time m_baseProbeInterval;
+    std::map<std::string, uint64_t> m_reactCount;
+    static constexpr double kObstaclePenalty = 20.0; // engellenen düğümün linkleri
+    static constexpr double kInterfPenalty = 3.0;    // girişim/jamming bölgesi
+    static constexpr double kLoadWeight = 5.0;       // tıkanıklık: yük ağırlığı
+    static constexpr double kProbeSlowdown = 2.0;    // girişim/jamming: yoklama aralığı çarpanı
 
     uint32_t m_n;
     std::string m_predictor;

@@ -28,6 +28,7 @@
 #include "link-monitor.h"
 #include "slow-fading-loss-model.h"
 
+#include <algorithm>
 #include <cmath>
 #include <deque>
 #include <fstream>
@@ -110,6 +111,10 @@ main(int argc, char* argv[])
     // Arıza teşhisi: olay etiketleri ve düğüm başına kanal meşguliyeti (boş = kapalı)
     std::string eventsCsv = "";
     std::string nodeCsv = "";
+    // Teşhise göre tepki (AI): none | all | virgüllü liste (nodefail,obstacle,interference,
+    // congestion,probe). Teşhis kaynağı: oracle (simülatörün kendisi, üst sınır)
+    std::string aiReact = "none";
+    std::string aiDiag = "oracle";
     double probeInterval = 0.1; // yoklama aralığı (s): saniyede 10 yoklama
     double window = 1.0;        // ölçüm penceresi (s)
     // AI kontrolcü ayarları (--routing=ai)
@@ -163,6 +168,8 @@ main(int argc, char* argv[])
     cmd.AddValue("linkCsv", "Link olcum CSV dosyasi (bos = olcum kapali)", linkCsv);
     cmd.AddValue("eventsCsv", "Bozulma olaylarinin etiket CSV dosyasi", eventsCsv);
     cmd.AddValue("nodeCsv", "Dugum basina kanal mesguliyeti CSV dosyasi", nodeCsv);
+    cmd.AddValue("aiReact", "AI: teshise gore tepki: none | all | nodefail,obstacle,...", aiReact);
+    cmd.AddValue("aiDiag", "AI: teshis kaynagi (tepki icin): oracle", aiDiag);
     cmd.AddValue("probeInterval", "Yoklama paketi araligi (s)", probeInterval);
     cmd.AddValue("window", "Link olcum penceresi (s)", window);
     cmd.AddValue("aiPredictor",
@@ -242,6 +249,13 @@ main(int argc, char* argv[])
         if (reportOnChange)
         {
             method += "-roc";
+        }
+        if (aiReact != "none")
+        {
+            // Tepki listesi virgülsüz yazılır: ai-linear3-tnodefail+probe-oracle gibi
+            std::string r = aiReact;
+            std::replace(r.begin(), r.end(), ',', '+');
+            method += "-t" + r + "-" + aiDiag;
         }
         if (controlPlane == "inband")
         {
@@ -671,8 +685,9 @@ main(int argc, char* argv[])
         linkMonitor->Start(Seconds(1.0), Seconds(simTime));
     }
     // Düğüm başına kanal meşguliyeti (sadece izler); pencereler link ölçümüyle hizalı.
+    // CSV istendiyse ya da tıkanıklık tepkisi canlı yük okuyacaksa
     std::unique_ptr<ChannelMeter> channelMeter;
-    if (!nodeCsv.empty())
+    if (!nodeCsv.empty() || (routing == "ai" && aiReact != "none"))
     {
         channelMeter = std::make_unique<ChannelMeter>(devices, 1.0, simTime, window);
     }
@@ -700,6 +715,16 @@ main(int argc, char* argv[])
             aiTxTime = (192.0 + (packetSize + 28 + 36) * 8.0 + 10.0 + 304.0 + 50.0) * 1e-6;
         }
         ai->SetCost(aiCost, aiTxTime, aiDelayWeight);
+        if (aiReact != "none")
+        {
+            NS_ABORT_MSG_IF(aiDiag != "oracle", "Su an sadece --aiDiag=oracle var");
+            NS_ABORT_MSG_IF(!disturbance, "Teshise gore tepki bir bozulma senaryosu ister");
+            ai->SetReactions(aiReact);
+            Disturbance* dist = disturbance.get();
+            ai->SetDiagnosisSource([dist](double t) { return dist->TruthAt(t); });
+            ai->SetChannelMeter(channelMeter.get());
+            ai->SetLinkMonitor(linkMonitor.get());
+        }
         if (aiPredictor == "oracle")
         {
             // Sönümlemesiz alınan güç: kanaldakiyle aynı ayarlı, AYRI bir mesafe kaybı modeli
@@ -819,6 +844,10 @@ main(int argc, char* argv[])
     if (ai)
     {
         std::cout << "  Rota degisimi    : " << ai->GetRouteChanges() << std::endl;
+        if (aiReact != "none")
+        {
+            std::cout << "  Tepki (hesap)    : " << ai->GetReactionSummary() << std::endl;
+        }
     }
     // Kontrol düzlemi istatistikleri (ideal modda hepsi 0)
     double ctrlTxPerS = 0.0;  // saniyede kanala çıkan kontrol paketi

@@ -59,6 +59,18 @@ class LinkMonitor
     // Yoklamaları ve ölçümü [start, stop) aralığında çalıştırır
     void Start(Time start, Time stop);
 
+    // Yoklama aralığını çalışırken değiştirir (her düğümün bir sonraki yoklamasından itibaren).
+    // Teşhise göre tepki: kanal zaten doluyken (jamming/girişim) ölçüm yükünü azaltmak için.
+    void SetProbeInterval(Time interval)
+    {
+        m_probeInterval = interval;
+    }
+
+    Time GetProbeInterval() const
+    {
+        return m_probeInterval;
+    }
+
     // Her ölçüm penceresi bittiğinde o pencerenin kayıtlarıyla çağrılacak fonksiyon.
     // AI kontrolcü ölçümleri canlı olarak buradan alır.
     using WindowCallback = std::function<void(const std::vector<Record>&)>;
