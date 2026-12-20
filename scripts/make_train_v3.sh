@@ -15,7 +15,7 @@
 # Çıktı: data/train_v3/<senaryo>__<düzlem>__<seed>.{feat,link}.csv
 set -e
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-NS3_DIR="${NS3_DIR:-$HOME/Documents/_projects/ns-allinone-3.44/ns-3.44}"
+NS3_DIR="${NS3_DIR:-$HOME/ns-allinone-3.44/ns-3.44}"
 # TAG + EXTRA: başka bir ölçüm ayarı için veri (ör. TAG=_p5 EXTRA="--probeInterval=0.2")
 TAG="${TAG:-}"
 EXTRA="${EXTRA:-}"

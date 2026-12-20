@@ -8,7 +8,7 @@
 # Çıktı: site/replay/<senaryo>_<seed>_<yontem>.json, ardından site/data.js güncellenir
 set -e
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-NS3_DIR="${NS3_DIR:-$HOME/Documents/_projects/ns-allinone-3.44/ns-3.44}"
+NS3_DIR="${NS3_DIR:-$HOME/ns-allinone-3.44/ns-3.44}"
 OUT="$REPO_DIR/site/replay"
 mkdir -p "$OUT"
 cd "$NS3_DIR"

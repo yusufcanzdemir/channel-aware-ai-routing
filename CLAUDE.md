@@ -11,7 +11,7 @@ modelin gerçek cihazda çalışabilirliğini değerlendirmek.
 
 ## Ortam
 - Ubuntu 22.04, GCC 11.4
-- NS-3.44: ~/Documents/_projects/ns-allinone-3.44/ns-3.44 (aşağıda NS3_DIR)
+- NS-3.44: ~/ns-allinone-3.44/ns-3.44 (aşağıda NS3_DIR)
 - Bu depo: ~/Documents/_projects/channel-aware-ai-routing
 - `ns3/` klasörü NS3_DIR/scratch/ai_routing olarak symlink ile bağlı
 - Yeni dosya eklenince: NS3_DIR içinde `./ns3 configure --enable-examples --enable-tests`

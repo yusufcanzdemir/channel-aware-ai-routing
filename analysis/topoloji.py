@@ -25,7 +25,7 @@ from scipy import stats
 
 REPO = Path(__file__).resolve().parent.parent
 RAW = REPO / "data/eval/raw"
-NS3 = Path.home() / "Documents/_projects/ns-allinone-3.44/ns-3.44"
+NS3 = Path.home() / "ns-allinone-3.44/ns-3.44"
 SCEN = ["none", "fading", "degrade", "interference", "jamming", "nodefail", "congestion"]
 SCEN_NAMES = {"none": "Bozulmasız", "fading": "Fading", "degrade": "Kademeli bozulma",
               "interference": "Girişim", "jamming": "Jamming", "nodefail": "Düğüm arızası",

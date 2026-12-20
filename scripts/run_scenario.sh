@@ -15,7 +15,7 @@
 set -e
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-NS3_DIR="${NS3_DIR:-$HOME/Documents/_projects/ns-allinone-3.44/ns-3.44}"
+NS3_DIR="${NS3_DIR:-$HOME/ns-allinone-3.44/ns-3.44}"
 
 SCENARIO="${1:?senaryo adi gerekli (ornek: fading)}"
 N_SEEDS="${2:-10}"

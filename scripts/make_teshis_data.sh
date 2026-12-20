@@ -18,7 +18,7 @@
 # Çıktı: data/teshis/<topoloji>__<yöntem>__<seed>.{link,node,ev}.csv
 set -e
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-NS3_DIR="${NS3_DIR:-$HOME/Documents/_projects/ns-allinone-3.44/ns-3.44}"
+NS3_DIR="${NS3_DIR:-$HOME/ns-allinone-3.44/ns-3.44}"
 OUT="$REPO_DIR/data/teshis"
 SEEDS="${SEEDS:-60}"              # ızgara: seed 1..SEEDS (eğitim/doğrulama/test ayrımı Python'da)
 RANDOM_SEEDS="${RANDOM_SEEDS:-20}" # rastgele yerleşim: seed 1..RANDOM_SEEDS (genelleme testi)

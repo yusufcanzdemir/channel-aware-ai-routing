@@ -13,7 +13,7 @@
 # Çıktı: data/tepki/<düzlem>/<yöntem>__<seed>.{replay.json,ev.csv,res.csv}
 set -e
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-NS3_DIR="${NS3_DIR:-$HOME/Documents/_projects/ns-allinone-3.44/ns-3.44}"
+NS3_DIR="${NS3_DIR:-$HOME/ns-allinone-3.44/ns-3.44}"
 PLANE="${PLANE:-ideal}"
 OUT="$REPO_DIR/data/tepki/$PLANE"
 SEEDS="${SEEDS:-30}"
